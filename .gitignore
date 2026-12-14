@@ -8,6 +8,7 @@ coverage/
 .research/
 .tmp-*/
 video-intelligence-data/
+.local-data/
 
 # Environment & OS files
 .env

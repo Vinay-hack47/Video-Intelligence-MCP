@@ -39,8 +39,54 @@ function clampTimestamp(t: number, duration: number): number {
 }
 
 /**
+ * Select up to `limit` transitions distributed round-robin across time buckets
+ * so dense activity early in a video cannot starve transitions later in the video.
+ */
+function selectDistributedTransitions(
+  transitions: readonly SceneTransition[],
+  durationSeconds: number,
+  limit: number,
+): SceneTransition[] {
+  if (transitions.length <= limit) return [...transitions];
+  if (durationSeconds <= 0 || limit <= 1) {
+    return [...transitions].sort((a, b) => b.scene_score - a.scene_score).slice(0, limit);
+  }
+
+  const bucketCount = Math.min(6, Math.max(2, Math.floor(limit / 2)));
+  const buckets: SceneTransition[][] = Array.from({ length: bucketCount }, () => []);
+
+  for (const tr of transitions) {
+    const idx = Math.min(
+      bucketCount - 1,
+      Math.max(0, Math.floor((tr.timestamp_sec / durationSeconds) * bucketCount)),
+    );
+    buckets[idx]!.push(tr);
+  }
+
+  for (const bucket of buckets) {
+    bucket.sort((a, b) => b.scene_score - a.scene_score);
+  }
+
+  const picked: SceneTransition[] = [];
+  let progress = true;
+  while (picked.length < limit && progress) {
+    progress = false;
+    for (const bucket of buckets) {
+      if (picked.length >= limit) break;
+      const next = bucket.shift();
+      if (next) {
+        picked.push(next);
+        progress = true;
+      }
+    }
+  }
+
+  return picked;
+}
+
+/**
  * Build a prioritized list of candidate timestamps combining start/end anchors,
- * top detected transitions with before/during/after interaction windows, and periodic anchors.
+ * time-distributed transitions with before/during/after interaction windows, and periodic anchors.
  */
 export function buildCandidatePlan(options: BuildCandidatePlanOptions): CandidatePlanEntry[] {
   const duration = Math.max(0, options.durationSeconds);
@@ -57,10 +103,12 @@ export function buildCandidatePlan(options: BuildCandidatePlanOptions): Candidat
     reason: 'anchor_end',
   });
 
-  // Preserve top scene transitions + before/after interaction windows.
-  const rankedTransitions = [...options.transitions]
-    .sort((a, b) => b.scene_score - a.scene_score)
-    .slice(0, options.maxTransitionClusters);
+  // Preserve top scene transitions distributed across the full video + before/after windows.
+  const rankedTransitions = selectDistributedTransitions(
+    options.transitions,
+    duration,
+    options.maxTransitionClusters,
+  );
 
   for (const tr of rankedTransitions) {
     const baseReason: FrameSelectionReason =

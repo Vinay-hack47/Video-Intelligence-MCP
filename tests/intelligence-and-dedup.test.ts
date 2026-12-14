@@ -7,6 +7,7 @@ import { AnalysisStore } from '../src/storage/analysis-store.js';
 import {
   createErrorPopupRecording,
   createFastNavigationRecording,
+  createLongEarlyActiveRecording,
   createMultiTransitionRecording,
   createRepeatedFramesRecording,
   createStaticRecording,
@@ -27,6 +28,7 @@ describe.skipIf(!ffmpegBin)('token optimization, deduplication, event preservati
   let errorPopupClip: string;
   let repeatedClip: string;
   let fastNavClip: string;
+  let longEarlyClip: string;
 
   beforeAll(async () => {
     rootDir = await createWorkspaceTempDir('intelligence-test');
@@ -56,6 +58,10 @@ describe.skipIf(!ffmpegBin)('token optimization, deduplication, event preservati
     fastNavClip = await createFastNavigationRecording(
       ffmpegBin!,
       path.join(videoDir, 'fast_nav.mp4'),
+    );
+    longEarlyClip = await createLongEarlyActiveRecording(
+      ffmpegBin!,
+      path.join(videoDir, 'long_early.mp4'),
     );
   });
 
@@ -167,5 +173,21 @@ describe.skipIf(!ffmpegBin)('token optimization, deduplication, event preservati
     expect(resized.frames[0]!.mime_type).toBe('image/jpeg');
     expect(resized.frames[0]!.width).toBeLessThanOrEqual(320);
     expect(resized.frames[0]!.base64.length).toBeGreaterThan(50);
+  });
+
+  it('maintains bounded temporal coverage across long quiet sections after early transitions', async () => {
+    const summary = await coordinator.analyzeVideo({
+      video_path: longEarlyClip,
+      optimization_mode: 'balanced',
+    });
+
+    const timestamps = summary.key_frames.map((f) => f.timestamp_sec);
+    let maxGap = 0;
+    for (let i = 1; i < timestamps.length; i++) {
+      maxGap = Math.max(maxGap, timestamps[i]! - timestamps[i - 1]!);
+    }
+
+    expect(timestamps.some((t) => t > 10 && t < 30)).toBe(true);
+    expect(maxGap).toBeLessThanOrEqual(15);
   });
 });

@@ -56,7 +56,7 @@ export function parseMetadataSceneOutput(output: string): Array<{ timestamp_sec:
 export function coalesceSceneSpikes(
   spikes: ReadonlyArray<{ timestamp_sec: number; scene_score: number }>,
   hardCutThreshold: number,
-  minGapSec = 0.35,
+  minGapSec = 0.45,
 ): SceneTransition[] {
   if (spikes.length === 0) return [];
 
@@ -109,9 +109,9 @@ export function mapSensitivityToThresholds(sensitivity: number): {
   hardCutThreshold: number;
 } {
   const clamped = Math.max(0.05, Math.min(0.95, sensitivity));
-  // Higher sensitivity -> lower threshold.
-  // sensitivity 0.85 -> probeFloor ~0.004, sensitivity 0.50 -> ~0.008, sensitivity 0.15 -> ~0.03
-  const probeFloor = Math.round((0.003 + Math.pow(1 - clamped, 2) * 0.055) * 10_000) / 10_000;
+  // Higher sensitivity -> lower threshold so subtle 1080p UI updates (0.003–0.015) are detected.
+  // sensitivity 0.72 -> ~0.0021, 0.55 -> ~0.0038, 0.35 -> ~0.0081, 0.15 -> ~0.0155
+  const probeFloor = Math.round((0.0015 + Math.pow(1 - clamped, 2.8) * 0.022) * 10_000) / 10_000;
   const hardCutThreshold = Math.round((0.08 + (1 - clamped) * 0.25) * 1000) / 1000;
   return { probeFloor, hardCutThreshold };
 }

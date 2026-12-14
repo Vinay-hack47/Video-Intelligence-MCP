@@ -259,3 +259,34 @@ export async function createCorruptedFile(outPath: string): Promise<string> {
   await fs.writeFile(outPath, Buffer.from('not-a-valid-mp4-container-header-0000'));
   return outPath;
 }
+
+/** 11. 32s clip with early transitions (0-6s) followed by 26s static plateau. */
+export async function createLongEarlyActiveRecording(
+  ffmpegBin: string,
+  outPath: string,
+): Promise<string> {
+  await runFfmpegSynth(ffmpegBin, [
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=#c0392b:s=480x270:r=10:d=2',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=#2980b9:s=480x270:r=10:d=2',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=#27ae60:s=480x270:r=10:d=28',
+    '-filter_complex',
+    '[0:v][1:v][2:v]concat=n=3:v=1:a=0[v]',
+    '-map',
+    '[v]',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    outPath,
+  ]);
+  return outPath;
+}

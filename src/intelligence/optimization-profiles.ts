@@ -14,12 +14,13 @@ export interface OptimizationProfile {
   defaultSceneSensitivity: number;
   defaultImageFormat: ImageFormat;
   anchorIntervalSec: number;
+  minGapAnchorSec: number;
   minAnchors: number;
   maxAnchors: number;
   maxTransitionClusters: number;
   beforeOffsetSec: number;
   afterOffsetSec: number;
-  dedup: Omit<DeduplicationOptions, 'ocrTextsByIndex'>;
+  dedup: Omit<DeduplicationOptions, 'ocrTextsByIndex' | 'maxGapSec'>;
   defaultBudget: EvidenceBudget;
 }
 
@@ -32,6 +33,7 @@ const PROFILES: Record<OptimizationMode, OptimizationProfile> = {
     defaultSceneSensitivity: 0.72,
     defaultImageFormat: 'webp',
     anchorIntervalSec: 4,
+    minGapAnchorSec: 7,
     minAnchors: 3,
     maxAnchors: 24,
     maxTransitionClusters: 20,
@@ -40,7 +42,7 @@ const PROFILES: Record<OptimizationMode, OptimizationProfile> = {
     dedup: {
       maxDHashDistance: 2,
       minGlobalMae: 3.0,
-      minBlockMaeForUiChange: 7.0,
+      minBlockMaeForUiChange: 5.8,
       minChangedPixelRatio: 0.0025,
       blankBrightnessThreshold: 6,
     },
@@ -60,17 +62,18 @@ const PROFILES: Record<OptimizationMode, OptimizationProfile> = {
     defaultMaxDimension: 1024,
     defaultSceneSensitivity: 0.55,
     defaultImageFormat: 'webp',
-    anchorIntervalSec: 8,
+    anchorIntervalSec: 7,
+    minGapAnchorSec: 10,
     minAnchors: 2,
-    maxAnchors: 12,
+    maxAnchors: 14,
     maxTransitionClusters: 12,
     beforeOffsetSec: 0.3,
     afterOffsetSec: 0.4,
     dedup: {
       maxDHashDistance: 4,
       minGlobalMae: 5.0,
-      minBlockMaeForUiChange: 9.5,
-      minChangedPixelRatio: 0.004,
+      minBlockMaeForUiChange: 7.5,
+      minChangedPixelRatio: 0.0035,
       blankBrightnessThreshold: 6,
     },
     defaultBudget: {
@@ -90,6 +93,7 @@ const PROFILES: Record<OptimizationMode, OptimizationProfile> = {
     defaultSceneSensitivity: 0.35,
     defaultImageFormat: 'webp',
     anchorIntervalSec: 15,
+    minGapAnchorSec: 16,
     minAnchors: 1,
     maxAnchors: 6,
     maxTransitionClusters: 6,
@@ -98,8 +102,8 @@ const PROFILES: Record<OptimizationMode, OptimizationProfile> = {
     dedup: {
       maxDHashDistance: 6,
       minGlobalMae: 8.5,
-      minBlockMaeForUiChange: 14.0,
-      minChangedPixelRatio: 0.008,
+      minBlockMaeForUiChange: 12.5,
+      minChangedPixelRatio: 0.007,
       blankBrightnessThreshold: 6,
     },
     defaultBudget: {
@@ -121,6 +125,7 @@ export interface ResolvedAnalysisProfile {
   sceneSensitivity: number;
   imageFormat: ImageFormat;
   anchorCount: number;
+  maxGapSec: number;
   budget: EvidenceBudget;
 }
 
@@ -156,6 +161,14 @@ export function resolveAnalysisProfile(
     Math.min(profile.maxAnchors, estimatedAnchors, Math.max(2, maxFrames)),
   );
 
+  // Reserve at most half of maxFrames for temporal coverage anchors so long videos
+  // still cover the entire timeline without starving high-value transitions.
+  const maxCoverageSlots = Math.max(2, Math.floor(maxFrames * 0.5));
+  const maxGapSec =
+    durationSeconds > 0
+      ? Math.max(profile.minGapAnchorSec, Math.round((durationSeconds / maxCoverageSlots) * 10) / 10)
+      : profile.minGapAnchorSec;
+
   const budget: EvidenceBudget = {
     maximum_frames: maxFrames,
     maximum_image_dimension: maxImageDimension,
@@ -181,6 +194,7 @@ export function resolveAnalysisProfile(
     sceneSensitivity,
     imageFormat,
     anchorCount,
+    maxGapSec,
     budget,
   };
 }

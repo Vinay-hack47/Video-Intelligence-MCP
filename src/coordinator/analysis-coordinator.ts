@@ -226,6 +226,10 @@ export class AnalysisCoordinator {
       include_audio: includeAudio,
       include_ocr: includeOcr,
       ocr_language: includeOcr ? ocrLanguage : undefined,
+      ocr_available: includeOcr ? deps.tesseract.available : undefined,
+      whisper_available: includeAudio
+        ? deps.whisper_cpp.available && deps.whisper_cpp.model_configured
+        : undefined,
       budget: resolved.budget,
     };
 
@@ -344,9 +348,10 @@ export class AnalysisCoordinator {
           }
         }
 
-        // Stage 2: Multi-signal deduplication (dHash + 16x12 block diff + OCR text changes)
+        // Stage 2: Multi-signal deduplication (dHash + 16x12 block diff + temporal gap coverage + OCR text changes)
         const dedupRes = await deduplicateCandidates(candidates, {
           ...resolved.profile.dedup,
+          maxGapSec: resolved.maxGapSec,
           ocrTextsByIndex: candidateOcrTexts,
         });
 

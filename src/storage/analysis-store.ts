@@ -148,6 +148,7 @@ export class AnalysisStore {
     const analysisDir = this.getAnalysisDir(analysisId);
     const framesDir = path.join(analysisDir, 'frames');
     const temporaryDir = path.join(analysisDir, 'temporary');
+    await fs.rm(framesDir, { recursive: true, force: true }).catch(() => undefined);
     await fs.mkdir(framesDir, { recursive: true });
     await fs.rm(temporaryDir, { recursive: true, force: true });
     await fs.mkdir(temporaryDir, { recursive: true });

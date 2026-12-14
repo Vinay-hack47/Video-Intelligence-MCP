@@ -15,6 +15,72 @@ export interface BudgetSelectionResult {
   budgetReport: BudgetReport;
 }
 
+function selectWithinFrameBudget(
+  candidates: readonly ScoredCandidate[],
+  maxFrames: number,
+): ScoredCandidate[] {
+  if (candidates.length <= maxFrames) {
+    return [...candidates];
+  }
+
+  const isLocked = (item: ScoredCandidate): boolean => {
+    const r = item.entry.candidate.reason;
+    return (
+      r === 'anchor_start' ||
+      r === 'anchor_end' ||
+      Boolean(item.entry.temporalCoverage) ||
+      (item.ocrObservation?.error_indicators.length ?? 0) > 0
+    );
+  };
+
+  const locked = candidates.filter(isLocked);
+  if (locked.length >= maxFrames) {
+    return [...locked]
+      .sort((a, b) => b.importanceScore - a.importanceScore)
+      .slice(0, maxFrames);
+  }
+
+  const remainingSlots = maxFrames - locked.length;
+  const pool = candidates.filter((item) => !isLocked(item));
+  if (pool.length <= remainingSlots) {
+    return [...locked, ...pool];
+  }
+
+  const minTime = candidates[0]!.entry.candidate.timestamp_sec;
+  const maxTime = candidates[candidates.length - 1]!.entry.candidate.timestamp_sec;
+  const span = Math.max(0.001, maxTime - minTime);
+  const bucketCount = Math.min(6, Math.max(2, remainingSlots));
+  const buckets: ScoredCandidate[][] = Array.from({ length: bucketCount }, () => []);
+
+  for (const item of pool) {
+    const idx = Math.min(
+      bucketCount - 1,
+      Math.max(0, Math.floor(((item.entry.candidate.timestamp_sec - minTime) / span) * bucketCount)),
+    );
+    buckets[idx]!.push(item);
+  }
+
+  for (const bucket of buckets) {
+    bucket.sort((a, b) => b.importanceScore - a.importanceScore);
+  }
+
+  const picked: ScoredCandidate[] = [...locked];
+  let progress = true;
+  while (picked.length < maxFrames && progress) {
+    progress = false;
+    for (const bucket of buckets) {
+      if (picked.length >= maxFrames) break;
+      const next = bucket.shift();
+      if (next) {
+        picked.push(next);
+        progress = true;
+      }
+    }
+  }
+
+  return picked;
+}
+
 /**
  * Select and optimize frames under the configured EvidenceBudget.
  * Prioritizes high-importance transitions, error states, and interaction context,
@@ -51,18 +117,10 @@ export async function applyEvidenceBudget(options: {
     };
   }
 
-  // Step 1: Select up to maximum_frames prioritized by importanceScore.
-  let selected = [...scoredCandidates];
-  let droppedForCount = 0;
-
-  if (selected.length > budget.maximum_frames) {
-    droppedForCount = selected.length - budget.maximum_frames;
-    selected.sort((a, b) => {
-      const scoreDiff = b.importanceScore - a.importanceScore;
-      if (scoreDiff !== 0) return scoreDiff;
-      return a.entry.candidate.timestamp_sec - b.entry.candidate.timestamp_sec;
-    });
-    selected = selected.slice(0, budget.maximum_frames);
+  // Step 1: Select up to maximum_frames preserving anchors, gap coverage, and time-distributed peaks.
+  let selected = selectWithinFrameBudget(scoredCandidates, budget.maximum_frames);
+  const droppedForCount = Math.max(0, scoredCandidates.length - selected.length);
+  if (droppedForCount > 0) {
     limitations.push(
       `Frame count budget (${budget.maximum_frames}) trimmed ${droppedForCount} lower-priority deduplicated frame(s).`,
     );

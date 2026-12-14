@@ -16,8 +16,8 @@ export interface ScoredCandidate {
 }
 
 const BASE_REASON_SCORE: Record<FrameSelectionReason, number> = {
-  anchor_start: 100,
-  anchor_end: 98,
+  anchor_start: 1000,
+  anchor_end: 999,
   localized_ui_change: 92,
   scene_change: 90,
   ocr_text_change: 86,
@@ -35,17 +35,26 @@ export function scoreCandidates(
   ocrByCandidateIndex: ReadonlyMap<number, OcrObservation>,
 ): ScoredCandidate[] {
   const scored: ScoredCandidate[] = deduped.map((entry) => {
-    const base = Math.max(...entry.reasons.map((r) => BASE_REASON_SCORE[r]));
+    const primaryReason = entry.candidate.reason;
+    const isTransitionContext =
+      primaryReason === 'transition_before' || primaryReason === 'transition_after';
+    // Prevent transition_before/after from inheriting localized_ui_change boost just from differing vs prior cluster.
+    const base = isTransitionContext
+      ? BASE_REASON_SCORE[primaryReason]
+      : Math.max(...entry.reasons.map((r) => BASE_REASON_SCORE[r]));
     const sceneBonus = Math.min(20, (entry.candidate.scene_score ?? 0) * 30);
     const blockBonus = Math.min(18, (entry.diffFromPrevious?.max_block_mae ?? 0) * 0.4);
     const dhashBonus = Math.min(12, (entry.diffFromPrevious?.dhash_distance_from_prev ?? 0) * 0.8);
 
     const ocrObs = ocrByCandidateIndex.get(entry.candidate.index);
-    const ocrErrorBonus = ocrObs && ocrObs.error_indicators.length > 0 ? 25 : 0;
+    const ocrErrorBonus = ocrObs && ocrObs.error_indicators.length > 0 ? 120 : 0;
+    const coverageBoost = entry.temporalCoverage ? 50 : 0;
 
     return {
       entry,
-      importanceScore: Math.round((base + sceneBonus + blockBonus + dhashBonus + ocrErrorBonus) * 100) / 100,
+      importanceScore:
+        Math.round((base + sceneBonus + blockBonus + dhashBonus + ocrErrorBonus + coverageBoost) * 100) /
+        100,
       ...(ocrObs ? { ocrObservation: ocrObs } : {}),
     };
   });

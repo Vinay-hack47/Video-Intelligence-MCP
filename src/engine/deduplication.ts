@@ -21,6 +21,7 @@ export interface DeduplicatedCandidate {
   reasons: FrameSelectionReason[];
   diffFromPrevious?: FrameDiffMetrics;
   signature: FrameSignature;
+  temporalCoverage?: boolean;
 }
 
 export interface DeduplicationOptions {
@@ -29,6 +30,7 @@ export interface DeduplicationOptions {
   minBlockMaeForUiChange: number;
   minChangedPixelRatio: number;
   blankBrightnessThreshold?: number;
+  maxGapSec?: number;
   ocrTextsByIndex?: readonly string[];
 }
 
@@ -212,6 +214,7 @@ export async function deduplicateCandidates(
 
   let lastKeptSig = first.signature;
   let lastKeptOcr = first.ocrText;
+  let lastKeptTimestamp = first.candidate.timestamp_sec;
 
   for (let i = 1; i < working.length; i++) {
     const entry = working[i]!;
@@ -237,11 +240,18 @@ export async function deduplicateCandidates(
       diff.changed_pixel_ratio < 0.0015 &&
       !textChanged;
 
+    const gapExceeded =
+      options.maxGapSec !== undefined &&
+      options.maxGapSec > 0 &&
+      entry.candidate.reason === 'anchor_interval' &&
+      entry.candidate.timestamp_sec - lastKeptTimestamp >= options.maxGapSec;
+
     const shouldKeep =
       isEndAnchor ||
       globalVisualChange ||
       localizedUiChange ||
       textChanged ||
+      gapExceeded ||
       (isBeforeAfter && !virtuallyIdentical);
 
     if (shouldKeep) {
@@ -257,8 +267,12 @@ export async function deduplicateCandidates(
         reasons,
         diffFromPrevious: diff,
         signature: entry.signature,
+        ...(gapExceeded && !globalVisualChange && !localizedUiChange && !textChanged
+          ? { temporalCoverage: true }
+          : {}),
       });
       lastKeptSig = entry.signature;
+      lastKeptTimestamp = entry.candidate.timestamp_sec;
       if (entry.ocrText.length > 0) {
         lastKeptOcr = entry.ocrText;
       }
