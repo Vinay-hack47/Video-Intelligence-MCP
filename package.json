@@ -1,0 +1,80 @@
+{
+  "name": "video-intelligence-mcp",
+  "version": "0.1.0",
+  "description": "Token-efficient, security-first local Model Context Protocol (MCP) server for intelligent video analysis, adaptive frame selection, OCR, and optional local speech transcription.",
+  "license": "MIT",
+  "author": "Video Intelligence MCP Contributors",
+  "homepage": "https://github.com/your-org/video-intelligence-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-org/video-intelligence-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/your-org/video-intelligence-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "video",
+    "video-analysis",
+    "video-intelligence",
+    "screen-recording",
+    "debugging",
+    "token-optimization",
+    "ffmpeg",
+    "sharp",
+    "ocr",
+    "tesseract",
+    "whisper",
+    "claude-code",
+    "cursor",
+    "gemini-cli",
+    "windsurf"
+  ],
+  "type": "module",
+  "bin": {
+    "video-intelligence-mcp": "./dist/index.js"
+  },
+  "main": "./dist/lib.js",
+  "types": "./dist/lib.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/lib.d.ts",
+      "import": "./dist/lib.js"
+    },
+    "./server": {
+      "types": "./dist/server/create-server.d.ts",
+      "import": "./dist/server/create-server.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "check-deps": "node dist/index.js --check-deps",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "benchmark": "npm run build && node dist/benchmark/run-benchmark.js",
+    "prepublishOnly": "npm run typecheck && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

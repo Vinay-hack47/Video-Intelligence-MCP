@@ -1,0 +1,31 @@
+name: Bug Report
+description: Report a reproducible bug in Video Intelligence MCP
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Describe the bug
+      description: Clear description of what happened vs what you expected.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating System & Versions
+      placeholder: "Ubuntu 24.04, Node v22.x, ffmpeg 6.x, tesseract 5.x"
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP Client
+      placeholder: "Claude Code / Cursor / Gemini CLI / Windsurf / VS Code"
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Include tool inputs or `--check-deps` output (do NOT include private paths or secrets).
+    validations:
+      required: true

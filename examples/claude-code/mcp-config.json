@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "video-intelligence": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "video-intelligence-mcp"
+      ],
+      "env": {
+        "VIDEO_INTELLIGENCE_ALLOWED_DIRS": "/home/user/videos,/home/user/Downloads",
+        "VIDEO_INTELLIGENCE_DATA_DIR": "/home/user/.local/share/video-intelligence"
+      }
+    }
+  }
+}
